@@ -8,18 +8,22 @@
   // ---------- parse screens ----------
   const screens = {};
   for (const [id, raw] of Object.entries(S.screens)) {
-    const [name, hsRaw] = raw.split("|");
+    const [name, hsRaw, shRaw, frRaw] = raw.split("|");
     const hs = (hsRaw || "").split(";").filter(Boolean).map(s => {
-      const [x, y, w, h, a, d] = s.split(",");
-      return { x: +x, y: +y, w: +w, h: +h, a, d };
+      const [x, y, w, h, a, d, f] = s.split(",");
+      return { x: +x, y: +y, w: +w, h: +h, a, d, fixed: f === "F" };
     });
-    screens[id] = { id, name, hs, img: "s_" + id.replace(":", "-") + ".png" };
+    const sh = Math.max(H, +shRaw || H);
+    const fr = (frRaw || "").split(";").filter(Boolean).map(s => s.split(",").map(Number));
+    const key = id.replace(":", "-");
+    screens[id] = { id, name, hs, sh, fr, scroll: sh > H, img: "s_" + key + ".png", fimg: sh > H && fr.length ? "f_" + key + ".png" : null };
   }
   const preloaded = {};
   function preload(id) {
     if (!id || preloaded[id] || !screens[id]) return;
     preloaded[id] = new Image();
     preloaded[id].src = screens[id].img;
+    if (screens[id].fimg) { const f = new Image(); f.src = screens[id].fimg; }
   }
 
   // ---------- participant + block order ----------
@@ -165,35 +169,61 @@
     function top() { return overlays.length ? overlays[overlays.length - 1] : base; }
     function visit(id) { rec.path.push(screens[id] ? screens[id].name : id); screens[id] && screens[id].hs.forEach(h => preload(resolve(h.d))); }
 
-    function layer(id, isTop) {
+    const hsEl_ = h => el("div", { class: "hs", style: `left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px`, "data-a": h.a, "data-d": h.d || "", "data-f": h.fixed ? "1" : "" });
+    // One screen = a scrolling content layer (+ a fixed layer for bars that stay put, like the phone).
+    function layer(id, isTop, keepScroll) {
       const s = screens[id];
-      const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
-        el("div", { class: "img", style: `background-image:url('${s.img}')` }));
-      if (isTop) s.hs.forEach(h => {
-        L.append(el("div", { class: "hs", style: `left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px`, "data-a": h.a, "data-d": h.d || "" }));
-      });
-      return L;
+      const group = el("div", { class: "group" });
+      if (!s.scroll) {
+        const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
+          el("div", { class: "img", style: `background-image:url('${s.img}')` }));
+        if (isTop) s.hs.forEach(h => L.append(hsEl_(h)));
+        group.append(L);
+        return group;
+      }
+      const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${s.sh}px` },
+        el("div", { class: "img", style: `background-image:url('${s.img}');height:${s.sh}px;background-size:${W}px ${s.sh}px` }));
+      if (isTop) s.hs.filter(h => !h.fixed).forEach(h => L.append(hsEl_(h)));
+      const wrap = el("div", { class: "scroller", style: `width:${W * scale}px;height:${H * scale}px` },
+        el("div", { style: `position:relative;width:${W * scale}px;height:${s.sh * scale}px` }, L));
+      group.append(wrap);
+      if (s.fimg) {
+        const FL = el("div", { class: "layer fixed", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
+          el("div", { class: "img", style: `background-image:url('${s.fimg}')` }));
+        if (isTop) s.hs.filter(h => h.fixed).forEach(h => FL.append(hsEl_(h)));
+        group.append(FL);
+      }
+      if (keepScroll) requestAnimationFrame(() => { wrap.scrollTop = keepScroll * scale; });
+      return group;
     }
+    let lastBase = null;
+    function scrollOf(i) { const g = viewport.children[i]; const w = g && g.querySelector(".scroller"); return w ? w.scrollTop / scale : 0; }
     function draw() {
+      const keep = lastBase === base ? scrollOf(0) : 0;
+      lastBase = base;
       viewport.innerHTML = "";
-      viewport.append(layer(base, overlays.length === 0));
-      overlays.forEach((o, i) => viewport.append(layer(o, i === overlays.length - 1)));
+      viewport.append(layer(base, overlays.length === 0, keep));
+      overlays.forEach((o, i) => viewport.append(layer(o, i === overlays.length - 1, 0)));
     }
 
     viewport.addEventListener("click", e => {
       if (finished) return;
       const r = viewport.getBoundingClientRect();
       const x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
+      const ts = screens[top()];
+      const yc = y + scrollOf(viewport.children.length - 1);
       rec.clicks++;
-      if (!rec.firstClick) rec.firstClick = { screen: screens[top()].name, x: Math.round(x), y: Math.round(y) };
+      if (!rec.firstClick) rec.firstClick = { screen: ts.name, x: Math.round(x), y: Math.round(ts.scroll ? yc : y) };
       const fl = el("div", { class: "flash", style: `left:${e.clientX - r.left}px;top:${e.clientY - r.top}px` });
       viewport.append(fl); setTimeout(() => fl.remove(), 500);
-      const hsEl = e.target.closest(".hs");
+      let hsEl = e.target.closest(".hs");
+      // a tap on a fixed bar never reaches the content scrolled underneath it
+      if (hsEl && ts.scroll && !hsEl.dataset.f && ts.fr.some(f => x >= f[0] && x <= f[0] + f[2] && y >= f[1] && y <= f[1] + f[3])) hsEl = null;
       if (!hsEl) { rec.misclicks++; return; }
       const a = hsEl.dataset.a, d = resolve(hsEl.dataset.d);
-      if (a === "N" && screens[d]) { history.push(base); overlays = []; base = d; visit(d); }
+      if (a === "N" && screens[d]) { history.push(base); overlays = []; base = d; lastBase = null; visit(d); }
       else if (a === "O" && screens[d]) { overlays.push(d); visit(d); }
-      else if (a === "B") { if (overlays.length) overlays.pop(); else if (history.length) { base = history.pop(); visit(base); } }
+      else if (a === "B") { if (overlays.length) overlays.pop(); else if (history.length) { base = history.pop(); lastBase = null; visit(base); } }
       else if (a === "C") { overlays.pop(); }
       else return; // state change: a hit, nothing moves
       draw();
