@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results · Spotify usability test</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.wrap{max-width:1040px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:28px;margin:6px 0 4px}.sub{color:var(--muted);margin:0 0 22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px}
+.box h3{margin:0 0 4px;font-size:17px}.box .k{font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--blue)}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:14px 0}
+.m b{display:block;font-size:26px}.m span{font-size:13px;color:var(--muted)}
+.bars div{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px}
+.bars .lab{width:46%;color:var(--ink)}.bars .tr{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}
+.bars .fi{height:100%;background:var(--blue)}.bars .n{width:62px;text-align:right;color:var(--muted)}
+.paths{font-size:13px;color:var(--muted);margin:8px 0 0;padding-left:18px}.paths li{margin:4px 0}
+.quotes p{background:var(--bg);border-radius:8px;padding:10px 12px;margin:8px 0;color:var(--ink);font-size:14px;white-space:normal}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}
+.wide{grid-column:1/-1}.note{font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="logo">●</span> Results</div></header>
+<div class="wrap" id="out"><p class="loading">Loading results…</p></div>
+<script src="data.js"></script>
+<script>
+(async function(){
+  const out=document.getElementById('out'), S=window.STUDY;
+  let R=[];
+  try{ if(!S.endpoint) throw new Error('No endpoint set in data.js yet.');
+    const r=await fetch(S.endpoint); R=(await r.json()).responses||[]; }
+  catch(e){ out.innerHTML='<div class="box"><h3>Couldn’t load results</h3><p class="note">'+e.message+'</p></div>'; return; }
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+  const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length):null;
+  const blocks=[]; S.blocks.forEach(b=>b.type==='abgroup'?b.groups.forEach(g=>g.forEach(x=>blocks.push(x))):blocks.push(b));
+  const bars=(counts,total)=>'<div class="bars">'+Object.entries(counts).map(([k,v])=>`<div><span class="lab">${esc(k)}</span><span class="tr"><span class="fi" style="display:block;width:${total?v/total*100:0}%"></span></span><span class="n">${v} (${pct(v,total)})</span></div>`).join('')+'</div>';
+  const orders={}; R.forEach(r=>orders[r.statsOrder||'–']=(orders[r.statsOrder||'–']||0)+1);
+  let h=`<h1>Spotify usability test</h1><p class="sub">${R.length} response${R.length===1?'':'s'} · Stats version order: ${Object.entries(orders).map(([k,v])=>k+' ×'+v).join(', ')||'–'}</p><div class="grid">`;
+  const chipScreen={A:'Home – Stats chip (A)',B:'Your Library – Stats chip (B)'};
+  const ab={};
+  for(const b of blocks){
+    if(b.type==='task'){
+      const T=R.map(r=>(r.tasks||[]).find(t=>t.id===b.id)).filter(Boolean); const n=T.length;
+      const succ=T.filter(t=>t.success), clicks=T.reduce((a,t)=>a+t.clicks,0), mis=T.reduce((a,t)=>a+t.misclicks,0);
+      const time=avg(T.map(t=>t.durationMs/1000)); const gave=T.filter(t=>t.endedBy==='gave up').length;
+      const pc={}; T.forEach(t=>{const k=t.path.join(' → ')+(t.success?' ✓':' ✗'); pc[k]=(pc[k]||0)+1;});
+      const top=Object.entries(pc).sort((a,b)=>b[1]-a[1]).slice(0,4);
+      let chip='';
+      if(b.version){ const used=succ.filter(t=>{const i=t.path.lastIndexOf('Your stats'); return i>0&&t.path[i-1]===chipScreen[b.version];}).length;
+        chip=`<p class="note">Reached stats using the new chip: <b>${used} of ${succ.length}</b> successful testers</p>`;
+        ab[b.version]={n,succ:succ.length,time,mis:clicks?mis/clicks:null,chip:used}; }
+      h+=`<div class="box"><div class="k">Task</div><h3>${esc(b.title)}</h3><div class="metrics">
+        <div class="m"><b>${pct(succ.length,n)}</b><span>success rate (${succ.length}/${n})</span></div>
+        <div class="m"><b>${time==null?'–':time.toFixed(1)+'s'}</b><span>average time</span></div>
+        <div class="m"><b>${pct(mis,clicks)}</b><span>misclick rate</span></div>
+        <div class="m"><b>${pct(gave,n)}</b><span>gave up</span></div></div>${chip}
+        <div class="note">Most common paths</div><ol class="paths">${top.map(([p,c])=>`<li>${esc(p)} <b>(${c})</b></li>`).join('')}</ol></div>`;
+    } else if(b.type==='scale'){
+      const v=R.map(r=>r.answers[b.id]).filter(x=>x!=null&&x!==''); const c={}; for(let i=b.min;i<=b.max;i++)c[i]=0; v.forEach(x=>c[x]++);
+      if(b.id.startsWith('ease_stats_')) ab[b.id.slice(-1)]=Object.assign(ab[b.id.slice(-1)]||{}, {ease:avg(v.map(Number))});
+      h+=`<div class="box"><div class="k">Opinion scale</div><h3>${esc(b.text)}</h3><div class="metrics"><div class="m"><b>${v.length?avg(v.map(Number)).toFixed(1):'–'}</b><span>average (${b.min} ${esc(b.minLabel)} – ${b.max} ${esc(b.maxLabel)})</span></div></div>${bars(c,v.length)}</div>`;
+    } else if(b.type==='choice'){
+      const v=R.map(r=>r.answers[b.id]).filter(Boolean); const c={}; b.options.forEach(o=>c[o]=0); v.forEach(x=>c[x]=(c[x]||0)+1);
+      h+=`<div class="box"><div class="k">Multiple choice</div><h3>${esc(b.text)}</h3>${bars(c,v.length)}</div>`;
+    } else if(b.type==='open'){
+      const v=R.map(r=>r.answers[b.id]).filter(x=>x&&String(x).trim());
+      h+=`<div class="box"><div class="k">Open question</div><h3>${esc(b.text)}</h3><div class="quotes">${v.map(x=>'<p>“'+esc(x)+'”</p>').join('')||'<p class="note">No answers yet.</p>'}</div></div>`;
+    }
+  }
+  const f=(x,d)=>x==null?'–':x.toFixed(d);
+  h+=`<div class="box wide"><div class="k">Version A vs. Version B</div><h3>Listening stats chip: Home (A) vs. Your Library (B)</h3><table>
+   <tr><th></th><th>Version A · Home chip</th><th>Version B · Library chip</th></tr>
+   <tr><td>Success rate</td><td>${pct((ab.A||{}).succ,(ab.A||{}).n)}</td><td>${pct((ab.B||{}).succ,(ab.B||{}).n)}</td></tr>
+   <tr><td>Average time</td><td>${f((ab.A||{}).time,1)}s</td><td>${f((ab.B||{}).time,1)}s</td></tr>
+   <tr><td>Misclick rate</td><td>${(ab.A||{}).mis==null?'–':Math.round(ab.A.mis*100)+'%'}</td><td>${(ab.B||{}).mis==null?'–':Math.round(ab.B.mis*100)+'%'}</td></tr>
+   <tr><td>Used the chip</td><td>${(ab.A||{}).chip??'–'}</td><td>${(ab.B||{}).chip??'–'}</td></tr>
+   <tr><td>Average ease (1–5)</td><td>${f((ab.A||{}).ease,1)}</td><td>${f((ab.B||{}).ease,1)}</td></tr></table>
+   <p class="note">Each tester did both versions; the order (A first or B first) was randomized to balance out learning effects.</p></div>`;
+  out.innerHTML=h+'</div>';
+})();
+</script>
+</body>
+</html>
