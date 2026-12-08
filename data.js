@@ -60,28 +60,58 @@ window.STUDY = {
 "368:5772":"Search – Results|0,148,402,76,N,368:5997;16,280,150,210,N,368:5896;178,280,150,210,N,368:5896;340,280,62,210,N,368:5896;0,500,402,64,N,368:5937;0,566,402,64,N,368:5937;0,632,402,64,N,368:5829;0,698,402,64,N,368:5896;0,764,402,64,N,368:5937;331,62,55,21,N,368:5639,F;8,703,386,70,N,368:5829,F;351,726,24,24,S,,F;0,787,101,47,N,368:5392,F;101,787,101,47,N,368:5639,F;201,787,101,47,N,368:5188,F;302,787,101,47,O,368:5805,F;0,830,402,64,N,368:5829|1077|0,0,402,148;8,703,386,70;0,770,402,100"
   },
 
+  // Menu used by the tree-test questions. Labels match the prototype (profile menu → Settings and privacy).
+  tree: {
+    "View profile": null,
+    "Settings and privacy": {
+      "Data & storage": { "Data saver": null, "Clear cache": null, "Storage used by Spotify": null },
+      "Account": null,
+      "Parental controls": { "Create a managed account": null, "Invite a parent": null, "Allow explicit content": null },
+      "Content and display": { "Music videos": null, "Allow explicit content": null, "Canvas": null, "App language": null },
+      "Privacy and social": { "Private session": null, "Public playlists": null, "Listening activity": null, "Recently played artists": null },
+      "Playback": { "Gapless playback": null, "Autoplay": null, "Crossfade": null, "Automix": null, "Mono audio": null, "Equalizer": null },
+      "Notifications": { "Push": null, "Email": null, "Notifications on this device": null },
+      "Apps and devices": { "Google Maps": null, "Import from other apps": null, "Spotify Connect in background": null, "Local network devices": null },
+      "Data-saving and offline": { "Data saver mode": null, "Offline mode": null, "Downloads over cellular": null, "Background downloads": null, "Remove all downloads": null, "Clear cache": null },
+      "Media quality": { "Wi-Fi streaming quality": null, "Cellular streaming quality": null, "Audio download quality": null, "Update existing downloads": null, "Video streaming quality": null },
+      "About": { "Version": null, "Privacy Policy": null }
+    },
+    "Your Premium": null,
+    "Listening stats": null,
+    "Recents": null,
+    "Taste Profile": null,
+    "Your Updates": null
+  },
+
   // ---- The test, in order. "abgroup" items are shown in a random order per participant. ----
   blocks: [
     { type: "welcome", title: "Welcome",
-      text: "Thanks for helping us test a concept redesign of the Spotify app. You'll try a few short tasks on a clickable prototype, then answer some questions. It takes about 5–8 minutes.\n\nThere are no right or wrong answers. We're testing the design, not you. This is a student project and is not affiliated with Spotify." },
+      text: "Thanks for helping us test a concept redesign of the Spotify app. You'll try a few short tasks on a clickable prototype, then answer some questions. It takes about 8–10 minutes.\n\nThere are no right or wrong answers. We're testing the design, not you. This is a student project and is not affiliated with Spotify." },
 
-    { type: "task", id: "p1_datasaver", title: "Turn on data saver",
-      text: "Your phone is running very low on mobile data. Starting from the Home screen, find the setting that lowers how much data Spotify uses and turn it on. Tap “I’m done” when you think you’ve finished.",
-      start: "368:5392", goals: ["368:5025"] },
-
-    { type: "task", id: "p1_cache", title: "Clear the cache",
-      text: "Your phone is also running out of storage. Starting from the Home screen, clear the temporary files (cache) Spotify has saved on your phone. Tap “I’m done” when you think you’ve finished.",
-      start: "368:5392", goals: ["368:6815"] },
-
-    { type: "scale", id: "ease_data", text: "How easy or difficult was it to find the data-saving and storage settings?",
-      min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" },
-
-    { type: "task", id: "p3_outage", title: "Music stopped playing",
-      text: "You opened Spotify and your music isn’t playing. Find out whether the problem is your internet, your phone, or Spotify. Tap “I’m done” when you think you know.",
-      start: "368:6685", goals: ["368:6790"], alias: { "368:5392": "368:6685" } },
-
-    { type: "choice", id: "outage_cause", text: "In the last task, what was causing the problem?",
-      options: ["My internet", "My phone", "Spotify", "I’m not sure"], shuffle: true, keepLast: true },
+    // The Settings tasks and the outage task are shown in a random order (S = Settings first, O = outage first).
+    { type: "abgroup", id: "task_order", keys: ["S", "O"], groups: [
+      [
+        { type: "task", id: "p1_datasaver", title: "Turn on data saver",
+          text: "Your phone is running very low on mobile data. Starting from the Home screen, find the setting that lowers how much data Spotify uses and turn it on. Tap “I’m done” when you think you’ve finished.",
+          start: "368:5392", goals: ["368:5025"] },
+        { type: "task", id: "p1_cache", title: "Clear the cache",
+          text: "Your phone is also running out of storage. Starting from the Home screen, clear the temporary files (cache) Spotify has saved on your phone. Tap “I’m done” when you think you’ve finished.",
+          start: "368:5392", goals: ["368:6815"] },
+        { type: "scale", id: "cache_confirm", text: "After you cleared the cache, how sure were you that it had worked?",
+              min: 1, max: 5, minLabel: "Not at all sure", maxLabel: "Completely sure" },
+        { type: "scale", id: "ease_data", text: "How easy or difficult was it to find the data-saving and storage settings?",
+          min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" }
+      ],
+      [
+        { type: "task", id: "p3_outage", title: "Music stopped playing",
+          text: "You opened Spotify and your music isn’t playing. Find out whether the problem is your internet, your phone, or Spotify. Tap “I’m done” when you think you know.",
+          start: "368:6685", goals: ["368:6790"], alias: { "368:5392": "368:6685" } },
+        { type: "scale", id: "ease_outage", text: "How easy or difficult was it to find out what was causing the problem?",
+              min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" },
+        { type: "choice", id: "outage_cause", text: "In the last task, what was causing the problem?",
+          options: ["My internet", "My phone", "Spotify", "I’m not sure"], shuffle: true, keepLast: true }
+      ]
+    ]},
 
     { type: "context", title: "Two versions",
       text: "In the next two tasks you’ll try two versions of the same app, called Version A and Version B. Please complete each one the way you normally would." },
@@ -111,6 +141,21 @@ window.STUDY = {
 
     { type: "open", id: "confusing", text: "Was anything confusing or hard to find in these tasks?",
       sub: "Tell us where you looked first and what you expected to see.", optional: true },
+
+    { type: "context", title: "Finding things in the menu",
+      text: "Next are three short questions without screens. You’ll see a menu of text labels. Tap through it to where you’d expect to find each thing, then tap “I’d find it here”. You can go back as often as you like." },
+
+    { type: "tree", id: "tree_quality", title: "Where would you look?",
+      text: "You want your music to sound better when you’re connected to Wi-Fi. Where would you go to change this?",
+      correct: ["Settings and privacy > Media quality > Wi-Fi streaming quality"] },
+
+    { type: "tree", id: "tree_private", title: "Where would you look?",
+      text: "You don’t want your followers to see what you’ve been playing for the next hour. Where would you go?",
+      correct: ["Settings and privacy > Privacy and social > Private session", "Settings and privacy > Privacy and social > Listening activity"] },
+
+    { type: "tree", id: "tree_explicit", title: "Where would you look?",
+      text: "You want to stop songs with swearing in them from playing. Where would you go?",
+      correct: ["Settings and privacy > Content and display > Allow explicit content", "Settings and privacy > Parental controls > Allow explicit content"] },
 
     { type: "choice", id: "describe", text: "Which best describes you?",
       options: ["I use Spotify Premium", "I use Spotify Free", "I used to use Spotify", "I’ve never used Spotify"] },

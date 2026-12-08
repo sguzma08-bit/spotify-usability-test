@@ -38,8 +38,16 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;b
   const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length):null;
   const blocks=[]; S.blocks.forEach(b=>b.type==='abgroup'?b.groups.forEach(g=>g.forEach(x=>blocks.push(x))):blocks.push(b));
   const bars=(counts,total)=>'<div class="bars">'+Object.entries(counts).map(([k,v])=>`<div><span class="lab">${esc(k)}</span><span class="tr"><span class="fi" style="display:block;width:${total?v/total*100:0}%"></span></span><span class="n">${v} (${pct(v,total)})</span></div>`).join('')+'</div>';
-  const orders={}; R.forEach(r=>orders[r.statsOrder||'–']=(orders[r.statsOrder||'–']||0)+1);
-  let h=`<h1>Spotify usability test</h1><p class="sub">${R.length} response${R.length===1?'':'s'} · Stats version order: ${Object.entries(orders).map(([k,v])=>k+' ×'+v).join(', ')||'–'}</p><div class="grid">`;
+  // one row per person: a finished test beats a part-way save; otherwise keep the furthest save
+  const done=r=>r.completed===true||(r.completed===undefined&&!!r.finishedAt);
+  const step=r=>parseInt(r.lastStep)||0;
+  const by={}; R.forEach(r=>{const o=by[r.participant]; if(!o||(done(r)&&!done(o))||(done(r)===done(o)&&step(r)>=step(o))) by[r.participant]=r;});
+  R=Object.values(by);
+  const fin=R.filter(done), quit=R.filter(r=>!done(r));
+  const cnt=k=>{const o={}; fin.forEach(r=>{const v=r[k]||'–'; o[v]=(o[v]||0)+1;}); return Object.entries(o).map(([a,b])=>a+' ×'+b).join(', ')||'–';};
+  let h=`<h1>Spotify usability test</h1><p class="sub">${R.length} started · ${fin.length} finished · drop-off ${pct(quit.length,R.length)} · Task order (S = Settings first, O = outage first): ${cnt('taskOrder')} · Stats version order: ${cnt('statsOrder')}</p><div class="grid">`;
+  const qs={}; quit.forEach(r=>{const k=r.lastStep||'–'; qs[k]=(qs[k]||0)+1;});
+  h+=`<div class="box"><div class="k">Drop-off</div><h3>Where people stopped</h3><div class="metrics"><div class="m"><b>${pct(quit.length,R.length)}</b><span>left before the end (${quit.length}/${R.length})</span></div><div class="m"><b>${pct(fin.length,R.length)}</b><span>finished</span></div></div>${quit.length?bars(qs,quit.length):'<p class="note">Nobody has left part-way yet.</p>'}<p class="note">Step numbers follow each person’s own order, because the task order is shuffled.</p></div>`;
   const chipScreen={A:'Home – Stats chip (A)',B:'Your Library – Stats chip (B)'};
   const ab={};
   for(const b of blocks){
@@ -59,6 +67,21 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px 6px;b
         <div class="m"><b>${pct(mis,clicks)}</b><span>misclick rate</span></div>
         <div class="m"><b>${pct(gave,n)}</b><span>gave up</span></div></div>${chip}
         <div class="note">Most common paths</div><ol class="paths">${top.map(([p,c])=>`<li>${esc(p)} <b>(${c})</b></li>`).join('')}</ol></div>`;
+    } else if(b.type==='tree'){
+      const T=R.map(r=>(r.tasks||[]).find(t=>t.id===b.id)).filter(Boolean); const n=T.length;
+      const ok=T.filter(t=>t.success), dir=T.filter(t=>t.direct), skip=T.filter(t=>t.endedBy==='skipped');
+      const time=avg(T.map(t=>t.durationMs/1000));
+      const ch={}; T.forEach(t=>{const k=(t.choice||'(I’m not sure)')+(t.success?' ✓':''); ch[k]=(ch[k]||0)+1;});
+      const fc={}; T.forEach(t=>{const k=t.firstClick?t.firstClick.screen:'–'; fc[k]=(fc[k]||0)+1;});
+      const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,5);
+      h+=`<div class="box"><div class="k">Tree test</div><h3>${esc(b.text)}</h3><div class="metrics">
+        <div class="m"><b>${pct(ok.length,n)}</b><span>success (${ok.length}/${n})</span></div>
+        <div class="m"><b>${pct(dir.length,n)}</b><span>direct success (no going back)</span></div>
+        <div class="m"><b>${time==null?'–':time.toFixed(1)+'s'}</b><span>average time</span></div>
+        <div class="m"><b>${pct(skip.length,n)}</b><span>said “I’m not sure”</span></div></div>
+        <p class="note">Correct: ${b.correct.map(esc).join(' or ')}</p>
+        <div class="note">Where people chose</div><ol class="paths">${top(ch).map(([p,c])=>`<li>${esc(p)} <b>(${c})</b></li>`).join('')}</ol>
+        <div class="note">First click</div><ol class="paths">${top(fc).map(([p,c])=>`<li>${esc(p)} <b>(${c})</b></li>`).join('')}</ol></div>`;
     } else if(b.type==='scale'){
       const v=R.map(r=>r.answers[b.id]).filter(x=>x!=null&&x!==''); const c={}; for(let i=b.min;i<=b.max;i++)c[i]=0; v.forEach(x=>c[x]++);
       if(b.id.startsWith('ease_stats_')) ab[b.id.slice(-1)]=Object.assign(ab[b.id.slice(-1)]||{}, {ease:avg(v.map(Number))});

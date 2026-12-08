@@ -30,16 +30,17 @@
   const pid = Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
   const result = {
     participant: pid, startedAt: new Date().toISOString(), finishedAt: null,
-    statsOrder: "", device: (window.innerWidth < 820 ? "mobile" : "desktop") + " " + window.innerWidth + "x" + window.innerHeight,
+    completed: false, lastStep: "", taskOrder: "", statsOrder: "", device: (window.innerWidth < 820 ? "mobile" : "desktop") + " " + window.innerWidth + "x" + window.innerHeight,
     userAgent: navigator.userAgent, answers: {}, tasks: []
   };
   const flow = [];
   for (const b of S.blocks) {
     if (b.type === "abgroup") {
-      const g = b.groups.slice();
+      const g = b.groups.map((grp, i) => ({ grp, key: b.keys ? b.keys[i] : grp[0].version }));
       if (Math.random() < 0.5) g.reverse();
-      result.statsOrder = g.map(grp => grp[0].version).join("");
-      g.forEach(grp => grp.forEach(x => flow.push(x)));
+      const order = g.map(x => x.key).join("");
+      if (b.id === "stats_ab") result.statsOrder = order; else result.taskOrder = order;
+      g.forEach(x => x.grp.forEach(item => flow.push(item)));
     } else flow.push(b);
   }
   let idx = 0;
@@ -60,6 +61,7 @@
   // ---------- renderers ----------
   function render() {
     setProgress();
+    { const cur = flow[idx]; result.lastStep = (idx + 1) + ". " + (cur.id || cur.title || cur.type); }
     window.scrollTo(0, 0);
     const b = flow[idx];
     app.innerHTML = "";
@@ -68,8 +70,61 @@
     if (b.type === "choice") return renderChoice(b);
     if (b.type === "scale") return renderScale(b);
     if (b.type === "open") return renderOpen(b);
+    if (b.type === "tree") return renderTree(b);
     if (b.type === "thanks") return renderThanks(b);
   }
+
+  // ---------- tree test (find it in a text-only menu) ----------
+  function renderTree(b) {
+    const rec = { id: b.id, version: "tree", title: b.text, success: false, endedBy: "", durationMs: 0,
+      clicks: 0, misclicks: 0, path: [], firstClick: null, choice: "", direct: false };
+    const t0 = performance.now();
+    let trail = []; let picked = null;
+    const card = el("div", { class: "card" });
+    app.append(card);
+    function nodeAt(tr) { let n = S.tree; tr.forEach(k => n = n[k]); return n; }
+    function finish(how) {
+      rec.durationMs = Math.round(performance.now() - t0);
+      rec.endedBy = how;
+      if (how === "chosen") {
+        rec.choice = trail.concat(picked).join(" > ");
+        rec.success = b.correct.includes(rec.choice);
+        rec.direct = rec.success && rec.misclicks === 0;
+      }
+      result.answers[b.id] = rec.choice || "(skipped)";
+      result.tasks.push(rec); next();
+    }
+    function draw() {
+      const n = nodeAt(trail);
+      card.innerHTML = "";
+      card.append(el("div", { class: "eyebrow" }, "Find it"), el("h2", {}, b.text),
+        el("div", { class: "crumbs" }, ["Menu"].concat(trail).join("  ›  ")));
+      const list = el("div", { class: "options tree" });
+      if (trail.length) list.append(el("button", { class: "opt back", onclick: () => { rec.clicks++; rec.misclicks++; rec.path.push("‹ Back"); trail.pop(); picked = null; draw(); } }, "‹  Back"));
+      Object.keys(n).forEach(k => {
+        const leaf = n[k] === null;
+        const row = el("button", { class: "opt" + (picked === k ? " sel" : ""), onclick: () => {
+          rec.clicks++; rec.path.push(k); if (!rec.firstClick) rec.firstClick = { screen: k };
+          if (leaf) { picked = k; draw(); } else { trail.push(k); picked = null; draw(); }
+        } }, leaf ? el("span", { class: "dot" }) : null, el("span", { style: "flex:1" }, k), leaf ? null : el("span", { class: "chev" }, "›"));
+        list.append(row);
+      });
+      card.append(list, el("div", { class: "actions" },
+        el("button", { class: "btn secondary", onclick: () => finish("skipped") }, "I’m not sure"),
+        el("button", Object.assign({ class: "btn", onclick: () => finish("chosen") }, picked ? {} : { disabled: "" }), "I’d find it here")));
+    }
+    draw();
+  }
+
+  // ---------- save people who leave part-way (for the drop-off rate) ----------
+  let submitted = false, lastBeacon = -1;
+  function sendPartial() {
+    if (submitted || idx === 0 || !S.endpoint || lastBeacon === idx || !navigator.sendBeacon) return;
+    lastBeacon = idx;
+    try { navigator.sendBeacon(S.endpoint, new Blob([JSON.stringify(result)], { type: "text/plain;charset=utf-8" })); } catch (e) {}
+  }
+  window.addEventListener("pagehide", sendPartial);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") sendPartial(); });
 
   function renderInfo(b) {
     const btn = el("button", { class: "btn", onclick: next }, b.type === "welcome" ? "Get started" : "Continue");
@@ -252,6 +307,7 @@
   // ---------- submit ----------
   function renderThanks(b) {
     result.finishedAt = new Date().toISOString();
+    result.completed = true; submitted = true;
     const status = el("p", {}, "Saving your answers…");
     app.append(el("div", { class: "card" }, el("h1", {}, b.title), status));
     try { localStorage.setItem("spotify-test-" + pid, JSON.stringify(result)); } catch (e) {}
