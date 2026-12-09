@@ -83,7 +83,7 @@ window.STUDY = {
     "Your Updates": null
   },
 
-  // ---- The test, in order. "abgroup" items are shown in a random order per participant. ----
+  toggles: {"368:6065":{"323,460":0},"368:5025":{"309,214":0,"309,314":0},"368:5074":{"323,559":0,"323,692":1},"368:6189":{"323,362":1},"368:6201":{"323,150":1,"323,270":1,"323,389":1},"368:6214":{"323,150":0,"323,256":1,"323,362":1,"323,468":1},"368:6227":{"323,137":1,"323,229":1,"323,322":0,"323,428":1,"323,547":0},"368:6242":{"323,349":1},"368:6254":{"323,150":1,"323,376":1}}, // on/off switches (1 = starts on, 0 = starts off) ---- The test, in order. "abgroup" items are shown in a random order per participant. ----
   blocks: [
     { type: "welcome", title: "Welcome",
       text: "Thanks for helping us test a concept redesign of the Spotify app. You'll try a few short tasks on a clickable prototype, then answer some questions. It takes about 8–10 minutes.\n\nThere are no right or wrong answers. We're testing the design, not you. This is a student project and is not affiliated with Spotify." },
