@@ -230,20 +230,26 @@
       const s = screens[id];
       // some shortcuts are switched off for a task (e.g. "Listening stats" in the profile menu during the stats tasks)
       const blocked = (b.block && b.block[id]) || [];
-      const ok = h => !blocked.includes(h.d);
+      // a strip of the screen can be hidden for a task (the rows below move up to close the gap)
+      const cut = (b.hide && b.hide[id]) || null, gap = cut ? cut[1] - cut[0] : 0;
+      const ok = h => !blocked.includes(h.d) && !(cut && !h.fixed && h.y >= cut[0] && h.y < cut[1]);
+      const mv = h => (cut && !h.fixed && h.y >= cut[1]) ? Object.assign({}, h, { y: h.y - gap }) : h;
+      const sh = s.sh - gap, scrolls = sh > H;
+      const imgs = (fullH) => cut
+        ? [el("div", { class: "img", style: `background-image:url('${s.img}');height:${cut[0]}px;background-size:${W}px ${fullH}px` }),
+           el("div", { class: "img", style: `background-image:url('${s.img}');top:${cut[0]}px;height:${fullH - cut[1]}px;background-size:${W}px ${fullH}px;background-position:0 -${cut[1]}px` })]
+        : [el("div", { class: "img", style: `background-image:url('${s.img}');height:${fullH}px;background-size:${W}px ${fullH}px` })];
       const group = el("div", { class: "group" });
-      if (!s.scroll) {
-        const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
-          el("div", { class: "img", style: `background-image:url('${s.img}')` }));
-        if (isTop) s.hs.filter(ok).forEach(h => L.append(hsEl_(h)));
+      if (!scrolls && !s.fimg) {
+        const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` }, imgs(s.sh));
+        if (isTop) s.hs.filter(ok).map(mv).forEach(h => L.append(hsEl_(h)));
         group.append(L);
         return group;
       }
-      const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${s.sh}px` },
-        el("div", { class: "img", style: `background-image:url('${s.img}');height:${s.sh}px;background-size:${W}px ${s.sh}px` }));
-      if (isTop) s.hs.filter(h => !h.fixed && ok(h)).forEach(h => L.append(hsEl_(h)));
+      const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${Math.max(sh, H)}px` }, imgs(s.sh));
+      if (isTop) s.hs.filter(h => !h.fixed && ok(h)).map(mv).forEach(h => L.append(hsEl_(h)));
       const wrap = el("div", { class: "scroller", style: `width:${W * scale}px;height:${H * scale}px` },
-        el("div", { style: `position:relative;width:${W * scale}px;height:${s.sh * scale}px` }, L));
+        el("div", { style: `position:relative;width:${W * scale}px;height:${Math.max(sh, H) * scale}px` }, L));
       group.append(wrap);
       if (s.fimg) {
         const FL = el("div", { class: "layer fixed", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
@@ -283,7 +289,10 @@
       else if (a === "O" && screens[d]) { overlays.push(d); visit(d); }
       else if (a === "B") { if (overlays.length) overlays.pop(); else if (history.length) { base = history.pop(); lastBase = null; visit(base); } }
       else if (a === "C") { overlays.pop(); }
-      else return; // state change: a hit, nothing moves
+      else { // state change (e.g. a switch): a hit, nothing moves
+        if ((b.goalTaps || []).some(g => g[0] === top() && +hsEl.style.left.slice(0, -2) === g[1] && +hsEl.style.top.slice(0, -2) === g[2])) finish("goal");
+        return;
+      }
       draw();
       if (goals.has(top())) finish("goal");
     });
