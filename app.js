@@ -187,6 +187,12 @@
       clicks: 0, misclicks: 0, path: [], firstClick: null };
     const t0 = performance.now();
     let base = alias[b.start] || b.start, overlays = [], history = [], finished = false;
+    // switches people flip during this task (screen + position -> on/off)
+    const flips = {};
+    const togStart = (sid, h) => { const m = (S.toggles || {})[sid]; return m ? m[h.x + "," + h.y] : undefined; };
+    // reaching the goal is recorded, but the task keeps going so people can look at the result and explore;
+    // it ends only when they tap "I'm done" (or give up)
+    function reached() { if (!rec.success) { rec.success = true; rec.goalMs = Math.round(performance.now() - t0); } }
 
     const viewport = el("div", { class: "viewport" });
     const phone = el("div", { class: "phone" }, viewport);
@@ -242,11 +248,13 @@
       const group = el("div", { class: "group" });
       if (!scrolls && !s.fimg) {
         const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` }, imgs(s.sh));
+        addToggles(L, id, false);
         if (isTop) s.hs.filter(ok).map(mv).forEach(h => L.append(hsEl_(h)));
         group.append(L);
         return group;
       }
       const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${Math.max(sh, H)}px` }, imgs(s.sh));
+      addToggles(L, id, false);
       if (isTop) s.hs.filter(h => !h.fixed && ok(h)).map(mv).forEach(h => L.append(hsEl_(h)));
       const wrap = el("div", { class: "scroller", style: `width:${W * scale}px;height:${H * scale}px` },
         el("div", { style: `position:relative;width:${W * scale}px;height:${Math.max(sh, H) * scale}px` }, L));
@@ -254,11 +262,31 @@
       if (s.fimg) {
         const FL = el("div", { class: "layer fixed", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
           el("div", { class: "img", style: `background-image:url('${s.fimg}')` }));
+        addToggles(FL, id, true);
         if (isTop) s.hs.filter(h => h.fixed && ok(h)).forEach(h => FL.append(hsEl_(h)));
         group.append(FL);
       }
+      // a thin scroll bar that shows while scrolling (and briefly when the screen opens), like on a phone
+      const ind = el("div", { class: "scroll-ind" }); group.append(ind);
+      const showInd = () => {
+        const max = wrap.scrollHeight - wrap.clientHeight; if (max <= 0) return;
+        const hgt = Math.max(30, wrap.clientHeight * wrap.clientHeight / wrap.scrollHeight);
+        ind.style.height = hgt + "px"; ind.style.top = (wrap.scrollTop / max) * (wrap.clientHeight - hgt) + "px";
+        ind.classList.add("on"); clearTimeout(ind._t); ind._t = setTimeout(() => ind.classList.remove("on"), 900);
+      };
+      wrap.addEventListener("scroll", showInd);
+      if (isTop && !keepScroll) setTimeout(showInd, 250);
       if (keepScroll) requestAnimationFrame(() => { wrap.scrollTop = keepScroll * scale; });
       return group;
+    }
+    function addToggles(L, id, fixedLayer) {
+      const s = screens[id];
+      s.hs.forEach(h => {
+        if (!!h.fixed !== fixedLayer) return;
+        const k = id + "@" + h.x + "," + h.y; const start = togStart(id, h);
+        if (start === undefined || flips[k] === undefined || flips[k] === !!start) return;
+        L.append(el("div", { class: "tog" + (flips[k] ? " on" : ""), style: `left:${h.x}px;top:${h.y}px;width:${h.w}px;height:${h.h}px` }, el("span")));
+      });
     }
     let lastBase = null;
     function scrollOf(i) { const g = viewport.children[i]; const w = g && g.querySelector(".scroller"); return w ? w.scrollTop / scale : 0; }
@@ -270,8 +298,23 @@
       overlays.forEach((o, i) => viewport.append(layer(o, i === overlays.length - 1, 0)));
     }
 
+    // click-and-drag scrolls with a mouse, the way a finger would on a phone
+    let drag = null, dragged = false;
+    viewport.addEventListener("pointerdown", e => {
+      if (e.pointerType !== "mouse" || e.button !== 0) return;
+      const g = viewport.children[viewport.children.length - 1]; const w = g && g.querySelector(".scroller");
+      drag = w ? { w, y: e.clientY, top: w.scrollTop } : null; dragged = false;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!drag) return;
+      const dy = e.clientY - drag.y;
+      if (Math.abs(dy) > 5) dragged = true;
+      if (dragged) { drag.w.scrollTop = drag.top - dy; e.preventDefault(); }
+    });
+    window.addEventListener("pointerup", () => { drag = null; });
     viewport.addEventListener("click", e => {
       if (finished) return;
+      if (dragged) { dragged = false; return; }   // that was a drag to scroll, not a tap
       const r = viewport.getBoundingClientRect();
       const x = (e.clientX - r.left) / scale, y = (e.clientY - r.top) / scale;
       const ts = screens[top()];
@@ -289,26 +332,27 @@
       else if (a === "O" && screens[d]) { overlays.push(d); visit(d); }
       else if (a === "B") { if (overlays.length) overlays.pop(); else if (history.length) { base = history.pop(); lastBase = null; visit(base); } }
       else if (a === "C") { overlays.pop(); }
-      else { // state change (e.g. a switch): a hit, nothing moves
-        if ((b.goalTaps || []).some(g => g[0] === top() && +hsEl.style.left.slice(0, -2) === g[1] && +hsEl.style.top.slice(0, -2) === g[2])) finish("goal");
+      else { // state change (e.g. a switch)
+        const hx = +hsEl.style.left.slice(0, -2), hy = +hsEl.style.top.slice(0, -2);
+        const st = togStart(top(), { x: hx, y: hy });
+        let turnedOn = true;
+        if (st !== undefined) { const k = top() + "@" + hx + "," + hy; const cur = flips[k] === undefined ? !!st : flips[k]; flips[k] = !cur; turnedOn = flips[k]; draw(); }
+        if (turnedOn && (b.goalTaps || []).some(g => g[0] === top() && hx === g[1] && hy === g[2])) reached();
         return;
       }
       draw();
-      if (goals.has(top())) finish("goal");
+      if (goals.has(top())) reached();
     });
 
     function finish(how) {
       if (finished) return;
       finished = true;
-      rec.durationMs = Math.round(performance.now() - t0);
-      rec.success = how === "goal";
+      rec.totalMs = Math.round(performance.now() - t0);
+      rec.durationMs = rec.success ? rec.goalMs : rec.totalMs;   // time to reach the goal (or total time if they never did)
       rec.endedBy = how;
       result.tasks.push(rec);
       window.removeEventListener("resize", size);
-      if (how === "goal") {
-        viewport.append(el("div", { class: "done-toast" }, el("div", {}, el("span", { class: "check" }, "✓"), "Task complete")));
-        setTimeout(next, 1100);
-      } else next();
+      next();
     }
 
     window.addEventListener("resize", size);
