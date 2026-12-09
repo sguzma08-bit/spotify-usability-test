@@ -228,24 +228,27 @@
     // One screen = a scrolling content layer (+ a fixed layer for bars that stay put, like the phone).
     function layer(id, isTop, keepScroll) {
       const s = screens[id];
+      // some shortcuts are switched off for a task (e.g. "Listening stats" in the profile menu during the stats tasks)
+      const blocked = (b.block && b.block[id]) || [];
+      const ok = h => !blocked.includes(h.d);
       const group = el("div", { class: "group" });
       if (!s.scroll) {
         const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
           el("div", { class: "img", style: `background-image:url('${s.img}')` }));
-        if (isTop) s.hs.forEach(h => L.append(hsEl_(h)));
+        if (isTop) s.hs.filter(ok).forEach(h => L.append(hsEl_(h)));
         group.append(L);
         return group;
       }
       const L = el("div", { class: "layer", style: `transform:scale(${scale});width:${W}px;height:${s.sh}px` },
         el("div", { class: "img", style: `background-image:url('${s.img}');height:${s.sh}px;background-size:${W}px ${s.sh}px` }));
-      if (isTop) s.hs.filter(h => !h.fixed).forEach(h => L.append(hsEl_(h)));
+      if (isTop) s.hs.filter(h => !h.fixed && ok(h)).forEach(h => L.append(hsEl_(h)));
       const wrap = el("div", { class: "scroller", style: `width:${W * scale}px;height:${H * scale}px` },
         el("div", { style: `position:relative;width:${W * scale}px;height:${s.sh * scale}px` }, L));
       group.append(wrap);
       if (s.fimg) {
         const FL = el("div", { class: "layer fixed", style: `transform:scale(${scale});width:${W}px;height:${H}px` },
           el("div", { class: "img", style: `background-image:url('${s.fimg}')` }));
-        if (isTop) s.hs.filter(h => h.fixed).forEach(h => FL.append(hsEl_(h)));
+        if (isTop) s.hs.filter(h => h.fixed && ok(h)).forEach(h => FL.append(hsEl_(h)));
         group.append(FL);
       }
       if (keepScroll) requestAnimationFrame(() => { wrap.scrollTop = keepScroll * scale; });

@@ -120,14 +120,18 @@ window.STUDY = {
       [
         { type: "task", id: "p2_stats_A", version: "A", title: "Version A: Find your listening stats",
           text: "You want to see how much you’ve listened to music this week. Starting from the Home screen, find your listening stats. Tap “I’m done” when you think you’ve found them.",
-          start: "411:10074", goals: ["368:5272"], alias: { "368:5392": "411:10074", "368:5188": "411:10668" } },
+          start: "411:10074", goals: ["368:5272"], alias: { "368:5392": "411:10074", "368:5188": "411:10668" },
+          // the profile-menu shortcut to stats is switched off so people use the chip being tested
+          block: { "368:5339": ["368:5272"] } },
         { type: "scale", id: "ease_stats_A", text: "How easy or difficult was it to find your listening stats in Version A?",
           min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" }
       ],
       [
         { type: "task", id: "p2_stats_B", version: "B", title: "Version B: Find your listening stats",
           text: "You want to see how much you’ve listened to music this week. Starting from the Home screen, find your listening stats. Tap “I’m done” when you think you’ve found them.",
-          start: "411:10363", goals: ["368:5272"], alias: { "368:5392": "411:10363", "368:5188": "411:10724" } },
+          start: "411:10363", goals: ["368:5272"], alias: { "368:5392": "411:10363", "368:5188": "411:10724" },
+          // the profile-menu shortcut to stats is switched off so people use the chip being tested
+          block: { "368:5339": ["368:5272"] } },
         { type: "scale", id: "ease_stats_B", text: "How easy or difficult was it to find your listening stats in Version B?",
           min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" }
       ]
