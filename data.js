@@ -93,7 +93,7 @@ window.STUDY = {
       [
         { type: "task", id: "p1_datasaver", title: "Turn on data saver",
           text: "Your phone is running very low on mobile data. Starting from the Home screen, find the setting that lowers how much data Spotify uses and turn it on. Tap “I’m done” when you think you’ve finished.",
-          start: "368:5392", goals: ["368:5025"] },
+          start: "368:5392", goals: [], goalTaps: [["368:5025", 309, 214], ["368:5074", 0, 231]] },
         { type: "task", id: "p1_cache", title: "Clear the cache",
           text: "Your phone is also running out of storage. Starting from the Home screen, clear the temporary files (cache) Spotify has saved on your phone. Tap “I’m done” when you think you’ve finished.",
           start: "368:5392", goals: ["368:6815"] },
@@ -122,7 +122,7 @@ window.STUDY = {
           text: "You want to see how much you’ve listened to music this week. Starting from the Home screen, find your listening stats. Tap “I’m done” when you think you’ve found them.",
           start: "411:10074", goals: ["368:5272"], alias: { "368:5392": "411:10074", "368:5188": "411:10668" },
           // the profile-menu shortcut to stats is switched off so people use the chip being tested
-          block: { "368:5339": ["368:5272"] } },
+          block: { "368:5339": ["368:5272"] }, hide: { "368:5339": [339, 389] } },
         { type: "scale", id: "ease_stats_A", text: "How easy or difficult was it to find your listening stats in Version A?",
           min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" }
       ],
@@ -131,7 +131,7 @@ window.STUDY = {
           text: "You want to see how much you’ve listened to music this week. Starting from the Home screen, find your listening stats. Tap “I’m done” when you think you’ve found them.",
           start: "411:10363", goals: ["368:5272"], alias: { "368:5392": "411:10363", "368:5188": "411:10724" },
           // the profile-menu shortcut to stats is switched off so people use the chip being tested
-          block: { "368:5339": ["368:5272"] } },
+          block: { "368:5339": ["368:5272"] }, hide: { "368:5339": [339, 389] } },
         { type: "scale", id: "ease_stats_B", text: "How easy or difficult was it to find your listening stats in Version B?",
           min: 1, max: 5, minLabel: "Very difficult", maxLabel: "Very easy" }
       ]
